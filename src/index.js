@@ -140,7 +140,7 @@ async function readState(db, role) {
    un score saisi hors réseau produit son évènement à la synchronisation,
    avec le numéro du trou : « birdie au 7 » reste juste même en retard. */
 
-const EQNOM = { b: "Les Bleus", v: "Les Verts" };
+const EQNOM = { b: "les Bleus", v: "les Verts" };
 
 function exploit(coups, par) {
   if (coups === 1) return "Trou en un";
@@ -155,29 +155,37 @@ function rendusTrou(ix, hcp) {
   const c = Math.max(0, Math.round(ix));
   return Math.floor(c / 18) + (hcp <= c % 18 ? 1 : 0);
 }
-/** Un désastre se juge en net. Un triple bogey brut est le quotidien d'un
- *  index 30 : l'annoncer en brut reviendrait à se moquer toujours des mêmes. */
-function degat(coups, par, rendus) {
-  return coups - par - rendus >= 3;
+/** Le barème personnel. Les faits de golf — trou en un, albatros, eagle,
+ *  birdie — s'annoncent en brut, parce qu'ils sont remarquables quel que
+ *  soit celui qui les réussit. Tout le reste se mesure au par personnel du
+ *  joueur, c'est-à-dire au par du trou augmenté de ses coups rendus :
+ *  deux coups en dessous est un exploit, trois au-dessus un naufrage, et
+ *  ces deux seuils tombent au même rythme pour un index 3 et pour un
+ *  index 30. Un par brut sur un par 4 ne dit rien de Fabrice ; pour
+ *  Quentin C, qui y reçoit deux coups, c'est un très beau trou. */
+const SOUS = 2;   // coups sous le par personnel qui valent une annonce
+const AUDESSUS = 3;
+
+const DIT = { 2: "deux", 3: "trois", 4: "quatre" };
+function perso(coups, par, rendus) {
+  const d = coups - par - rendus;
+  if (d <= -SOUS) return ["exploit", `${DIT[Math.min(4, -d)] || "très loin"} sous son par`];
+  if (d >= AUDESSUS) return ["degat", `${DIT[Math.min(4, d)] || "cinq ou plus"} au-dessus de son par`];
+  return null;
 }
 
-/** Classement vivant d'un parcours : net rapporté au par des trous joués.
- *  Un joueur qui n'a pas commencé pèse zéro, ce qui est neutre tant que
- *  les parties avancent du même pas — c'est le cas, elles partent ensemble. */
-function vivant(R, players, lignes) {
-  const par = {};
-  R.trous.forEach((t, i) => { par[i + 1] = t.par; });
-  const etat = {};
-  for (const p of players) etat[p.id] = { joues: 0, brut: 0, parJoue: 0, ix: p.ix, eq: p.eq, nom: p.nom };
-  for (const l of lignes) {
-    const e = etat[l.player];
-    if (!e || !par[l.hole]) continue;
-    e.joues++; e.brut += l.strokes; e.parJoue += par[l.hole];
-  }
-  for (const e of Object.values(etat))
-    e.net = e.joues ? e.brut - e.parJoue - Math.round(e.ix * e.joues / 18) : 0;
-  return etat;
-}
+/** Net d'un joueur sur les trous 1 à j, aux coups rendus de l'appli. */
+const netJalon = (cartes, id, ix, j) => {
+  const c = cartes[id] || {};
+  let brut = 0;
+  for (let h = 1; h <= j; h++) brut += c[h] || 0;
+  return brut - Math.round(ix * j / 18);
+};
+const aTout = (cartes, id, j) => {
+  const c = cartes[id] || {};
+  for (let h = 1; h <= j; h++) if (!c[h]) return false;
+  return true;
+};
 
 async function fil(db, roundId, playerId, hole, coups) {
   const R = ROUNDS.find((r) => r.id === roundId);
@@ -189,51 +197,56 @@ async function fil(db, roundId, playerId, hole, coups) {
 
   const nouveaux = [];
   const e = exploit(coups, t.par);
-  if (e) nouveaux.push(["exploit", `${e} de ${p.nom} au trou ${hole}`]);
-  else if (degat(coups, t.par, rendusTrou(p.ix, t.hcp)))
-    nouveaux.push(["degat", `Trou à oublier pour ${p.nom} au ${hole} : ${coups} coups`]);
+  if (e) {
+    nouveaux.push(["exploit", `${e} de ${p.nom} au trou ${hole}`]);
+  } else {
+    const q = perso(coups, t.par, rendusTrou(p.ix, t.hcp));
+    if (q) nouveaux.push([q[0], `${p.nom} : ${coups} au trou ${hole}, ${q[1]}`]);
+  }
 
-  // Changements de tête, individuels puis par équipe.
+  /* Le net ne se compte pas en continu : il se lit à l'issue de l'aller,
+     puis à l'issue du parcours. Deux annonces par jour, là où un calcul
+     permanent ne produirait que du bruit — un joueur à trois trous dans
+     le par battrait mécaniquement un joueur à douze trous à +2. */
   const sc = await db.prepare(`SELECT player, hole, strokes FROM scores WHERE round = ?`)
     .bind(roundId).all();
-  const etat = vivant(R, players, sc.results || []);
-  const tetes = await getSetting(db, "tetes", {});
-  const avant = tetes[roundId] || {};
-  const apres = {};
+  const cartes = {};
+  for (const l of sc.results || []) (cartes[l.player] || (cartes[l.player] = {}))[l.hole] = l.strokes;
 
-  /* Un joueur à trois trous dans le par bat mécaniquement un joueur à
-     douze trous à +2 : comparer des parcours d'avancement différents n'a
-     pas de sens. On n'ouvre le classement individuel qu'une fois le
-     peloton engagé, et on ne compare que ceux qui y sont. */
-  const SEUIL = 7;
-  const avances = Object.entries(etat).filter(([, x]) => x.joues >= SEUIL);
-  if (avances.length >= 8) {
-    avances.sort((a, b) => a[1].net - b[1].net || b[1].joues - a[1].joues);
-    apres.ind = avances[0][0];
-    if (avant.ind && apres.ind !== avant.ind)
-      nouveaux.push(["tete", `${etat[apres.ind].nom} prend la tête du classement`]);
-  }
+  const n = R.trous.length;
+  const jalons = n >= 18 ? [9, n] : [n];
+  const suivi = await getSetting(db, "jalons", {});
+  const vu = suivi[roundId] || { faits: [], eq: null };
+  const engages = players.filter((x) => Object.keys(cartes[x.id] || {}).length);
 
-  const eqs = ["b", "v"].map((q) => {
-    const membres = Object.values(etat).filter((x) => x.eq === q);
-    return { q, tot: membres.reduce((a, x) => a + x.net, 0),
-             joues: membres.reduce((a, x) => a + x.joues, 0) };
-  });
-  // Le total d'équipe est le cumul des six nets : il ne vaut quelque chose
-  // qu'une fois les deux camps réellement lancés.
-  if (eqs.every((q) => q.joues >= 18)) {
-    const [a, b] = eqs;
-    // Une égalité est passagère : on ne retient que le dernier camp devant,
-    // sinon chaque coup rendu déclencherait une annonce.
-    if (a.tot !== b.tot) {
-      apres.eq = a.tot < b.tot ? "b" : "v";
-      if (avant.eq && apres.eq !== avant.eq)
-        nouveaux.push(["tete", `${EQNOM[apres.eq]} passent devant`]);
+  for (const j of jalons) {
+    if (vu.faits.includes(j)) continue;
+    if (engages.length < 8 || !engages.every((x) => aTout(cartes, x.id, j))) continue;
+
+    const quand = j === n ? "À l'issue du parcours" : `Après ${j} trous joués`;
+    const nets = engages.map((x) => ({ ...x, net: netJalon(cartes, x.id, x.ix, j) }));
+
+    const tete = nets.slice().sort((a, b) => a.net - b.net)[0];
+    nouveaux.push(["tete", `${quand}, ${tete.nom} mène le classement individuel en net`]);
+
+    const tot = (q) => nets.filter((x) => x.eq === q).reduce((a, x) => a + x.net, 0);
+    const [tb, tv] = [tot("b"), tot("v")];
+    if (tb === tv) {
+      nouveaux.push(["tete", `${quand}, les deux équipes sont à égalité`]);
+    } else {
+      const devant = tb < tv ? "b" : "v";
+      const ecart = Math.abs(tb - tv);
+      // « reprennent » n'a de sens que si l'autre camp menait au jalon précédent.
+      const verbe = vu.eq && vu.eq !== devant ? "reprennent la tête"
+        : vu.eq === devant ? "conservent la tête" : "prennent la tête";
+      nouveaux.push(["tete", `${quand}, ${EQNOM[devant]} ${verbe} du classement, ` +
+        `${ecart} coup${ecart > 1 ? "s" : ""} devant`]);
+      vu.eq = devant;
     }
+    vu.faits = [...vu.faits, j];
   }
-
-  tetes[roundId] = { ...avant, ...apres };
-  await setSetting(db, "tetes", tetes);
+  suivi[roundId] = vu;
+  await setSetting(db, "jalons", suivi);
 
   if (!nouveaux.length) return;
   const ts = Date.now();
@@ -412,10 +425,10 @@ export default {
             db.prepare(`DELETE FROM announces WHERE round = ?`).bind(body.round),
             db.prepare(`DELETE FROM events WHERE round = ?`).bind(body.round),
           ]);
-          // Les têtes mémorisées repartent de zéro avec les scores.
-          const tt = await getSetting(db, "tetes", {});
-          delete tt[body.round];
-          await setSetting(db, "tetes", tt);
+          // Les jalons déjà annoncés repartent de zéro avec les scores.
+          const jl = await getSetting(db, "jalons", {});
+          delete jl[body.round];
+          await setSetting(db, "jalons", jl);
           return json({ ok: true });
         }
         default:
