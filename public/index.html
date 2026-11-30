@@ -374,6 +374,22 @@ table.rank tr.lead td{background:color-mix(in srgb,var(--jaune) 12%,transparent)
 #zoom .pin em b{font-size:12.5px}
 
 /* --------------------------------------------------------- administration */
+/* ------------------------------------------------------------- le fil */
+.fil{padding:2px 0 4px}
+.evl{display:flex;gap:10px;align-items:baseline;padding:7px 14px;border-left:3px solid transparent}
+.evl .qd{flex:none;font-size:10.5px;font-weight:700;color:var(--soft);
+  font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.evl .tx{flex:1;font-size:13.5px;line-height:1.35}
+.evl.exploit{border-left-color:var(--jaune)}
+.evl.exploit .tx{font-weight:600}
+.evl.tete{border-left-color:var(--soft)}
+.evl.degat .tx{color:var(--soft)}
+.evl.neuf{background:color-mix(in srgb,var(--jaune) 9%,transparent)}
+h2 .sub.neuf{color:var(--jaune)}
+nav.tabs button{position:relative}
+.bulle{position:absolute;top:7px;right:calc(50% - 16px);width:7px;height:7px;border-radius:50%;
+  background:var(--jaune)}
+
 /* ---------------------------------------------------------- le séjour */
 .tl{padding:4px 14px 11px}
 .ev{display:flex;gap:11px;padding:8px 0;border-bottom:1px dotted var(--rule)}

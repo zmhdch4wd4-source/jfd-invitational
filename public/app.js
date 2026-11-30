@@ -240,8 +240,10 @@ function render() {
   if (!tabs.some((t) => t[0] === S.tab)) S.tab = "board";
   const nav = $("#tabs");
   nav.hidden = false;
+  const neufs = inedits().length;
   nav.innerHTML = tabs.map(([id, n, p]) =>
-    `<button data-tab="${id}" aria-selected="${S.tab === id}"><svg viewBox="0 0 24 24">${p}</svg>${esc(n)}</button>`).join("");
+    `<button data-tab="${id}" aria-selected="${S.tab === id}"><svg viewBox="0 0 24 24">${p}</svg>${esc(n)}` +
+    (id === "board" && neufs && S.tab !== "board" ? `<i class="bulle"></i>` : "") + `</button>`).join("");
 
   const v = $("#view");
   v.innerHTML = S.tab === "board" ? boardHtml()
@@ -250,6 +252,38 @@ function render() {
     : S.tab === "mark" ? markHtml()
     : S.tab === "cap" ? capHtml()
     : adminHtml();
+  // Le fil n'est « lu » qu'une fois le classement réellement affiché.
+  if (S.tab === "board") marqueLu();
+}
+
+/* --------------------------------------------------------------- le fil */
+/* Les évènements viennent du serveur, déjà rédigés et déjà ordonnés. Le
+   téléphone ne décide que d'une chose : lesquels n'ont pas encore été vus. */
+const LU = "jfd.lu";
+const evts = () => (S.st && S.st.events) || [];
+const dernierVu = () => +(ls.get(LU) || 0);
+const inedits = () => evts().filter((e) => e.id > dernierVu());
+function marqueLu() {
+  const l = evts();
+  if (l.length) ls.set(LU, String(Math.max(...l.map((e) => e.id))));
+}
+const heure = (ts) => new Date(ts).toLocaleTimeString("fr-FR",
+  { hour: "2-digit", minute: "2-digit" });
+
+function filHtml() {
+  const l = evts();
+  if (!l.length) return "";
+  const neufs = new Set(inedits().map((e) => e.id));
+  const montre = S.filTout ? l : l.slice(0, 8);
+  return `<div class="card"><h2>Le fil` +
+    (neufs.size ? ` <span class="sub neuf">${neufs.size} nouveau${neufs.size > 1 ? "x" : ""}</span>` : "") +
+    `</h2><div class="fil">` +
+    montre.map((e) => `<div class="evl ${esc(e.kind)}${neufs.has(e.id) ? " neuf" : ""}">
+      <span class="qd">${heure(e.ts)}</span><span class="tx">${esc(e.txt)}</span></div>`).join("") +
+    `</div>` +
+    (l.length > 8 ? `<div class="pad" style="padding-top:0">
+       <button class="btn ghost" data-act="filtout">${S.filTout ? "Réduire" : `Tout voir (${l.length})`}</button></div>` : "") +
+    `</div>`;
 }
 
 /* ------------------------------------------------------------- classement */
@@ -258,8 +292,7 @@ function teamNet(e, sel) {
   const vals = S.st.players.filter((p) => p.eq === e).map((p) =>
     sel === "cumul" ? (cumul(p.id).cnt ? cumul(p.id).n : null) : (done(sel, p.id) ? net(sel, p.id) : null)
   ).filter((x) => x != null).sort((a, b) => a - b);
-  const used = S.st.teamMode === "best4" ? vals.slice(0, 4) : vals;
-  return used.length ? { tot: used.reduce((a, b) => a + b, 0), n: used.length } : null;
+  return vals.length ? { tot: vals.reduce((a, b) => a + b, 0), n: vals.length } : null;
 }
 /** Le parcours « du moment » : le dernier où quelqu'un a saisi un score. */
 function liveRound() {
@@ -380,16 +413,17 @@ function boardHtml() {
     const vals = st.players.filter((p) => p.eq === e).map((p) =>
       sel === "cumul" ? (cumul(p.id).cnt ? cumul(p.id).n : null) : (done(sel, p.id) ? net(sel, p.id) : null)
     ).filter((x) => x != null).sort((a, b) => a - b);
-    const used = st.teamMode === "best4" ? vals.slice(0, 4) : vals;
-    return { e, tot: used.reduce((a, b) => a + b, 0), n: used.length, have: vals.length };
+    return { e, tot: vals.reduce((a, b) => a + b, 0), n: vals.length, have: vals.length };
   });
   const lo = Math.min(...teams.filter((t) => t.n).map((t) => t.tot));
-  h += `<div class="card"><h2>Équipes <span class="sub">${st.teamMode === "best4" ? "4 meilleurs nets" : "somme des nets"}</span></h2>` +
+  h += `<div class="card"><h2>Équipes <span class="sub">cumul des six nets</span></h2>` +
     (teams.some((t) => t.n)
       ? teams.map((t) => `<div class="team"><span class="swatch ${EQ[t.e].cls}"></span>
           <span class="nm">${esc(EQ[t.e].nom)}<br><span class="muted sm">${t.n ? t.n + " carte" + (t.n > 1 ? "s" : "") + " sur " + t.have : "en attente"}</span></span>
           <span class="sc"${t.n && t.tot === lo ? ' style="color:var(--jaune)"' : ""}>${t.n ? t.tot : "—"}</span></div>`).join("")
       : `<div class="empty">Aucune carte complète pour l'instant.</div>`) + `</div>`;
+
+  h += filHtml();
 
   h += sel === "cumul"
     ? `<div class="card"><h2>Tableau du séjour <span class="sub">trois parcours</span></h2>${gridCumul()}</div>`
@@ -929,9 +963,6 @@ function adminHtml() {
         <option value="b"${p.eq === "b" ? " selected" : ""}>Bleus</option>
         <option value="v"${p.eq === "v" ? " selected" : ""}>Verts</option></select></td></tr>`).join("") +
     `</table></div>
-    <div class="pad"><label class="fl" for="tmode">Classement par équipe</label>
-      <select id="tmode"><option value="best4"${st.teamMode === "best4" ? " selected" : ""}>Les 4 meilleurs nets</option>
-      <option value="all"${st.teamMode === "all" ? " selected" : ""}>La somme des 6 nets</option></select></div>
     <div class="pad" style="padding-top:0"><button class="btn" data-act="saveplayers">Enregistrer</button></div></div>`;
 
   h += payHtml();
@@ -1098,6 +1129,7 @@ document.addEventListener("click", async (e) => {
   if (b.hasAttribute("data-hole")) { openSheet(S.carnetRound, +b.getAttribute("data-hole")); return; }
   if (b.dataset.sheet) { openSheet(markRound(), +b.dataset.sheet); return; }
   if (act === "closesheet") { closeSheet(); return; }
+  if (act === "filtout") { S.filTout = !S.filTout; render(); return; }
   if (b.dataset.go) { gotoHole(+b.dataset.go); return; }
 
   if (act === "claim") {
@@ -1212,7 +1244,7 @@ document.addEventListener("click", async (e) => {
     document.querySelectorAll("[data-eq]").forEach((s) => {
       const p = players.find((x) => x.id === s.dataset.eq); if (p) p.eq = s.value;
     });
-    await write("players", { players, teamMode: $("#tmode").value }, "Enregistré."); await load();
+    await write("players", { players }, "Enregistré."); await load();
     return;
   }
 });

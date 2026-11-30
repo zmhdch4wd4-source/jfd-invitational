@@ -18,6 +18,9 @@ async function init(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS announces (
         round TEXT NOT NULL, player TEXT NOT NULL, value INTEGER NOT NULL,
         PRIMARY KEY (round, player))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,
+        round TEXT NOT NULL, kind TEXT NOT NULL, txt TEXT NOT NULL)`),
   ]);
   ready = true;
 }
@@ -83,9 +86,11 @@ function mayWrite(role, round, player) {
 
 /* -------------------------------------------------------------- lecture */
 async function readState(db, role) {
-  const [players, teamMode, flights, adminHash, proposals, locked, payments, sc, an] = await Promise.all([
+  const [players, teamMode, flights, adminHash, proposals, locked, payments, sc, an, ev] = await Promise.all([
     getSetting(db, "players", PLAYERS),
-    getSetting(db, "teamMode", "best4"),
+    // Le score d'équipe est le cumul des six nets, sans exception. La clé
+    // reste lue pour les bases déjà en place, mais sa valeur est ignorée.
+    Promise.resolve("all"),
     getSetting(db, "flights", {}),
     getSetting(db, "adminHash", null),
     getSetting(db, "proposals", {}),
@@ -93,6 +98,7 @@ async function readState(db, role) {
     getSetting(db, "payments", { due: 0, rows: {} }),
     db.prepare(`SELECT round, player, hole, strokes FROM scores`).all(),
     db.prepare(`SELECT round, player, value FROM announces`).all(),
+    db.prepare(`SELECT id, ts, round, kind, txt FROM events ORDER BY id DESC LIMIT 60`).all(),
   ]);
   // Les trois parcours portent désormais leurs vraies données : plus de pars à saisir.
   const rounds = ROUNDS;
@@ -124,7 +130,116 @@ async function readState(db, role) {
     // Les règlements ne regardent que l'organisateur : ils ne sortent pas autrement.
     ...(role === "admin" ? { payments } : {}),
     players, teamMode, rounds, flights: safeFlights, scores, announces,
+    events: ev.results || [],
   };
+}
+
+/* ------------------------------------------------------------- le fil */
+/* Les évènements remarquables sont établis ici, au moment où le score
+   arrive. Tout le monde voit donc la même chose dans le même ordre, et
+   un score saisi hors réseau produit son évènement à la synchronisation,
+   avec le numéro du trou : « birdie au 7 » reste juste même en retard. */
+
+const EQNOM = { b: "Les Bleus", v: "Les Verts" };
+
+function exploit(coups, par) {
+  if (coups === 1) return "Trou en un";
+  const d = coups - par;
+  if (d <= -3) return "Albatros";
+  if (d === -2) return "Eagle";
+  if (d === -1) return "Birdie";
+  return null;
+}
+/** Coups rendus sur un trou, à la répartition habituelle par index de trou. */
+function rendusTrou(ix, hcp) {
+  const c = Math.max(0, Math.round(ix));
+  return Math.floor(c / 18) + (hcp <= c % 18 ? 1 : 0);
+}
+/** Un désastre se juge en net. Un triple bogey brut est le quotidien d'un
+ *  index 30 : l'annoncer en brut reviendrait à se moquer toujours des mêmes. */
+function degat(coups, par, rendus) {
+  return coups - par - rendus >= 3;
+}
+
+/** Classement vivant d'un parcours : net rapporté au par des trous joués.
+ *  Un joueur qui n'a pas commencé pèse zéro, ce qui est neutre tant que
+ *  les parties avancent du même pas — c'est le cas, elles partent ensemble. */
+function vivant(R, players, lignes) {
+  const par = {};
+  R.trous.forEach((t, i) => { par[i + 1] = t.par; });
+  const etat = {};
+  for (const p of players) etat[p.id] = { joues: 0, brut: 0, parJoue: 0, ix: p.ix, eq: p.eq, nom: p.nom };
+  for (const l of lignes) {
+    const e = etat[l.player];
+    if (!e || !par[l.hole]) continue;
+    e.joues++; e.brut += l.strokes; e.parJoue += par[l.hole];
+  }
+  for (const e of Object.values(etat))
+    e.net = e.joues ? e.brut - e.parJoue - Math.round(e.ix * e.joues / 18) : 0;
+  return etat;
+}
+
+async function fil(db, roundId, playerId, hole, coups) {
+  const R = ROUNDS.find((r) => r.id === roundId);
+  const t = R && R.trous[hole - 1];
+  if (!t) return;
+  const players = await getSetting(db, "players", PLAYERS);
+  const p = players.find((x) => x.id === playerId);
+  if (!p) return;
+
+  const nouveaux = [];
+  const e = exploit(coups, t.par);
+  if (e) nouveaux.push(["exploit", `${e} de ${p.nom} au trou ${hole}`]);
+  else if (degat(coups, t.par, rendusTrou(p.ix, t.hcp)))
+    nouveaux.push(["degat", `Trou à oublier pour ${p.nom} au ${hole} : ${coups} coups`]);
+
+  // Changements de tête, individuels puis par équipe.
+  const sc = await db.prepare(`SELECT player, hole, strokes FROM scores WHERE round = ?`)
+    .bind(roundId).all();
+  const etat = vivant(R, players, sc.results || []);
+  const tetes = await getSetting(db, "tetes", {});
+  const avant = tetes[roundId] || {};
+  const apres = {};
+
+  /* Un joueur à trois trous dans le par bat mécaniquement un joueur à
+     douze trous à +2 : comparer des parcours d'avancement différents n'a
+     pas de sens. On n'ouvre le classement individuel qu'une fois le
+     peloton engagé, et on ne compare que ceux qui y sont. */
+  const SEUIL = 7;
+  const avances = Object.entries(etat).filter(([, x]) => x.joues >= SEUIL);
+  if (avances.length >= 8) {
+    avances.sort((a, b) => a[1].net - b[1].net || b[1].joues - a[1].joues);
+    apres.ind = avances[0][0];
+    if (avant.ind && apres.ind !== avant.ind)
+      nouveaux.push(["tete", `${etat[apres.ind].nom} prend la tête du classement`]);
+  }
+
+  const eqs = ["b", "v"].map((q) => {
+    const membres = Object.values(etat).filter((x) => x.eq === q);
+    return { q, tot: membres.reduce((a, x) => a + x.net, 0),
+             joues: membres.reduce((a, x) => a + x.joues, 0) };
+  });
+  // Le total d'équipe est le cumul des six nets : il ne vaut quelque chose
+  // qu'une fois les deux camps réellement lancés.
+  if (eqs.every((q) => q.joues >= 18)) {
+    const [a, b] = eqs;
+    // Une égalité est passagère : on ne retient que le dernier camp devant,
+    // sinon chaque coup rendu déclencherait une annonce.
+    if (a.tot !== b.tot) {
+      apres.eq = a.tot < b.tot ? "b" : "v";
+      if (avant.eq && apres.eq !== avant.eq)
+        nouveaux.push(["tete", `${EQNOM[apres.eq]} passent devant`]);
+    }
+  }
+
+  tetes[roundId] = { ...avant, ...apres };
+  await setSetting(db, "tetes", tetes);
+
+  if (!nouveaux.length) return;
+  const ts = Date.now();
+  await db.batch(nouveaux.map(([kind, txt]) =>
+    db.prepare(`INSERT INTO events (ts, round, kind, txt) VALUES (?1, ?2, ?3, ?4)`)
+      .bind(ts, roundId, kind, txt)));
 }
 
 /* --------------------------------------------------------------- routes */
@@ -160,13 +275,23 @@ export default {
           const strokes = Number(body.strokes);
           if (!mayWrite(role, round, player)) return bad("Vous ne marquez pas ce joueur.", 403);
           if (!round || !player || !hole) return bad("Requête incomplète.");
-          if (strokes > 0)
+          if (strokes > 0) {
+            const n = Math.min(20, Math.max(1, strokes));
+            // On ne refait pas le fil quand le marqueur réenregistre la même
+            // valeur : seul un score qui change produit un évènement.
+            const avant = await db.prepare(
+              `SELECT strokes FROM scores WHERE round=? AND player=? AND hole=?`)
+              .bind(round, player, hole).first();
             await db.prepare(`INSERT INTO scores (round,player,hole,strokes) VALUES (?1,?2,?3,?4)
                               ON CONFLICT(round,player,hole) DO UPDATE SET strokes = ?4`)
-              .bind(round, player, hole, Math.min(20, Math.max(1, strokes))).run();
-          else
+              .bind(round, player, hole, n).run();
+            if (!avant || avant.strokes !== n) {
+              try { await fil(db, round, player, Number(hole), n); } catch { /* le fil ne bloque jamais un score */ }
+            }
+          } else {
             await db.prepare(`DELETE FROM scores WHERE round=? AND player=? AND hole=?`)
               .bind(round, player, hole).run();
+          }
           return json({ ok: true });
         }
         case "/api/announce": {
@@ -213,7 +338,7 @@ export default {
           if (role !== "admin") return bad("Réservé à l'administrateur.", 403);
           if (!Array.isArray(body.players)) return bad("Liste de joueurs attendue.");
           await setSetting(db, "players", body.players);
-          if (body.teamMode) await setSetting(db, "teamMode", body.teamMode);
+          // teamMode n'est plus réglable : le cumul des six nets fait foi.
           return json({ ok: true });
         }
         case "/api/flights": {
@@ -285,7 +410,12 @@ export default {
           await db.batch([
             db.prepare(`DELETE FROM scores WHERE round = ?`).bind(body.round),
             db.prepare(`DELETE FROM announces WHERE round = ?`).bind(body.round),
+            db.prepare(`DELETE FROM events WHERE round = ?`).bind(body.round),
           ]);
+          // Les têtes mémorisées repartent de zéro avec les scores.
+          const tt = await getSetting(db, "tetes", {});
+          delete tt[body.round];
+          await setSetting(db, "tetes", tt);
           return json({ ok: true });
         }
         default:
