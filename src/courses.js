@@ -2,9 +2,10 @@
 export const ROUNDS = [
  {
   "id": "r1",
-  "nom": "Jour 1",
-  "lieu": "Zuasti — sous réserve de confirmation",
+  "nom": "Zuasti",
+  "lieu": "Club de Golf de Zuasti",
   "jour": "Mardi 16 mars",
+  "depart": "Premier départ à 14 h 00",
   "trous": [
    {
     "par": 4,
@@ -330,6 +331,270 @@ export const ROUNDS = [
       "Eau",
       "derrière le green",
       "r"
+     ]
+    ]
+   },
+   {
+    "par": 3,
+    "hcp": 13,
+    "bl": 135,
+    "ja": 135,
+    "img": "img/zuasti-10.jpg",
+    "dlu": true,
+    "obs": [],
+    "gr": "15",
+    "desc": "Court par 3 entre les arbres. Aucun bunker autour du green : tout tient au choix du club.",
+    "pins": [
+     [
+      51,
+      36,
+      "Entrée 127 m",
+      "centre 135 m",
+      "r"
+     ]
+    ]
+   },
+   {
+    "par": 4,
+    "hcp": 6,
+    "bl": 353,
+    "ja": 322,
+    "img": "img/zuasti-11.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Bunkers de part et d'autre du green",
+      "355 et 363 m"
+     ]
+    ],
+    "gr": "19",
+    "desc": "Par 4 étroit, bordé d'arbres sur la droite. Le green est flanqué de deux bunkers.",
+    "pins": [
+     [
+      47,
+      21,
+      "Entrée 344 m",
+      "centre 353 m",
+      "r"
+     ],
+     [
+      49,
+      18,
+      "Bunkers du green",
+      "355 m",
+      "l"
+     ]
+    ]
+   },
+   {
+    "par": 4,
+    "hcp": 2,
+    "bl": 339,
+    "ja": 320,
+    "img": "img/zuasti-12.jpg",
+    "dlu": true,
+    "obs": [],
+    "gr": "28",
+    "desc": "L'index 2 du parcours. Long fairway rectiligne, arbres serrés à droite, et un green sans bunker mais très profond : 28 m de l'entrée au fond.",
+    "pins": [
+     [
+      53,
+      17,
+      "Entrée 326 m",
+      "centre 339 m",
+      "l"
+     ]
+    ]
+   },
+   {
+    "par": 3,
+    "hcp": 10,
+    "bl": 152,
+    "ja": 147,
+    "img": "img/zuasti-13.jpg",
+    "dlu": true,
+    "obs": [],
+    "gr": "24",
+    "desc": "Par 3 vers un green dégagé, bordé d'arbres des deux côtés.",
+    "pins": [
+     [
+      48,
+      32,
+      "Entrée 140 m",
+      "centre 152 m",
+      "r"
+     ]
+    ]
+   },
+   {
+    "par": 5,
+    "hcp": 9,
+    "bl": 520,
+    "ja": 483,
+    "img": "img/zuasti-14.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Bunker à gauche du green",
+      "542 m"
+     ]
+    ],
+    "gr": "22",
+    "desc": "Le plus long trou du parcours. Un bras d'eau longe le fairway à droite sur toute la montée, et un bunker garde le green à gauche.",
+    "pins": [
+     [
+      47,
+      15,
+      "Entrée 508 m",
+      "centre 520 m",
+      "r"
+     ],
+     [
+      44,
+      14,
+      "Bunker",
+      "542 m",
+      "r"
+     ]
+    ]
+   },
+   {
+    "par": 5,
+    "hcp": 14,
+    "bl": 476,
+    "ja": 436,
+    "img": "img/zuasti-15.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Bunker à droite du fairway",
+      "421 m"
+     ],
+     [
+      "Bunker court à droite du green",
+      "460 m"
+     ]
+    ],
+    "gr": "20",
+    "desc": "Par 5 coupé en deux couloirs par un rideau d'arbres central. Bunkers à droite du fairway, puis à droite du green.",
+    "pins": [
+     [
+      53,
+      13,
+      "Entrée 466 m",
+      "centre 476 m",
+      "l"
+     ],
+     [
+      56,
+      16,
+      "Bunker",
+      "460 m",
+      "l"
+     ]
+    ]
+   },
+   {
+    "par": 4,
+    "hcp": 18,
+    "bl": 242,
+    "ja": 234,
+    "img": "img/zuasti-16.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Bunkers à l'entrée du green",
+      "217 m"
+     ],
+     [
+      "Bunker à gauche",
+      "235 m"
+     ]
+    ],
+    "gr": "21",
+    "desc": "Le trou le plus facile du parcours, index 18, et le plus court des par 4 avec ses 242 m. Des bunkers gardent l'entrée du green.",
+    "pins": [
+     [
+      52,
+      23,
+      "Entrée 232 m",
+      "centre 242 m",
+      "l"
+     ],
+     [
+      48,
+      26,
+      "Bunkers",
+      "217 m",
+      "r"
+     ]
+    ]
+   },
+   {
+    "par": 4,
+    "hcp": 1,
+    "bl": 379,
+    "ja": 370,
+    "img": "img/zuasti-17.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Eau tout le long à droite",
+      "dès 174 m"
+     ],
+     [
+      "Bunkers de part et d'autre du green",
+      "363 et 365 m"
+     ]
+    ],
+    "gr": "29",
+    "desc": "L'index 1, et le seul trou où l'eau est vraiment en jeu : un lac borde tout le côté droit à partir de 174 m. Green profond de 29 m, protégé de chaque côté.",
+    "pins": [
+     [
+      42,
+      21,
+      "Entrée 363 m",
+      "centre 379 m",
+      "r"
+     ],
+     [
+      68,
+      45,
+      "Eau à droite",
+      "dès 174 m",
+      "l"
+     ]
+    ]
+   },
+   {
+    "par": 4,
+    "hcp": 4,
+    "bl": 364,
+    "ja": 350,
+    "img": "img/zuasti-18.jpg",
+    "dlu": true,
+    "obs": [
+     [
+      "Bunkers courts à droite",
+      "336 et 344 m"
+     ]
+    ],
+    "gr": "20",
+    "desc": "Fairway large, bordé d'arbres sur la gauche. Deux bunkers courts à droite gardent l'entrée du green.",
+    "pins": [
+     [
+      47,
+      17,
+      "Entrée 354 m",
+      "centre 364 m",
+      "r"
+     ],
+     [
+      52,
+      20,
+      "Bunker",
+      "344 m",
+      "l"
      ]
     ]
    }

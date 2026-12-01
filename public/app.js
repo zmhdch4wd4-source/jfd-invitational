@@ -575,7 +575,11 @@ function holeSheet(r, i) {
     if (t.oy) h += `<div class="oy"><b>OpenYardage</b> · ${esc(t.oy)}${/aucun/.test(t.oy) ? "" : " m"}</div>`;
     h += `</div></div>`;
   }
-  if (t.desc) h += `<div class="blk"><div class="bt">Le trou, selon le club</div><div class="bc"><p>${esc(t.desc)}</p></div></div>`;
+  // Certains descriptifs viennent du club, d'autres sont lus sur le plan :
+  // l'intitulé le dit, pour qu'on sache à qui attribuer la description.
+  if (t.desc) h += `<div class="blk"><div class="bt">` +
+    (t.dlu ? "Le trou, lu sur le plan" : "Le trou, selon le club") +
+    `</div><div class="bc"><p>${esc(t.desc)}</p></div></div>`;
   h += `<div class="swipe">${i > 1 ? "‹ trou " + (i - 1) + " · " : ""}balayez pour changer de trou${i < n ? " · trou " + (i + 1) + " ›" : ""}</div>`;
   return h + `</div></div>`;
 }
@@ -588,7 +592,7 @@ const SEJOUR = [
   { d: "Mardi 16 mars", t: "La route", ev: [
     ["8 h 00", "Départ de Vélines", "Le convoi part groupé ; le retour s'organisera séparément."],
     ["", "Environ 4 h 30 de route jusqu'en Navarre", ""],
-    ["Midi", "Club de Golf Zuasti — neuf trous", "Le neuf aller, par 36, 2 994 m des blancs. Green fee réglé sur place.", 1],
+    ["14 h 00", "Club de Golf de Zuasti — 18 trous", "Par 72, 5 954 m des blancs. Trois parties de quatre, six voiturettes. 49,50 € par joueur, réglés sur place."],
     ["", "Environ 1 h 15 de route jusqu'à Logroño", ""],
     ["Après-midi", "Arrivée à l'hôtel Sercotel Portales", "Calle Portales 85, en plein centre. Six chambres twin, trois nuits, petit-déjeuner inclus."],
   ] },
@@ -613,8 +617,8 @@ const ADRESSES = [
   ["El Campo de Logroño", "Parque de La Grajera, ctra de Burgos km 2, 26007 Logroño", "+34941511360",
     "Campo de Golf de Logroño, La Grajera"],
   ["Izki Golf", "01119 Urturi, Álava", "+34945378262", "Izki Golf, Urturi, Alava"],
-  ["Club de Golf Zuasti", "Zuasti, Navarre — poste 1 pour le golf", "+34948302900",
-    "Club de Golf Zuasti, Navarra", 1],
+  ["Club de Golf de Zuasti", "Calle San Andrés 1, 31892 Zuasti, Navarre", "+34948302900",
+    "Campo de Golf de Zuasti, Navarra"],
   ["Urgences, partout en Espagne", "Police, pompiers, secours", "112"],
 ];
 
@@ -653,8 +657,8 @@ function sejourHtml() {
       <div class="ob"><span><b>Part par joueur</b></span><span class="r"><b>287,50 €</b></span></div>
     </div>
     <div class="note">Un minimum de 150 € quand vous voulez avant le 30 janvier, le solde avant le
-      15 février. Restent à votre charge, sur place : le parcours du premier jour, le carburant,
-      les péages et vos dépenses personnelles.</div></div>`;
+      15 février. Restent à votre charge, sur place : les 49,50 € de Zuasti le premier jour,
+      le carburant, les péages et vos dépenses personnelles.</div></div>`;
 
   h += `<div class="card"><h2>Bon à savoir</h2><div class="rules"><ul>
       <li>Carte d'identité ou passeport en cours de validité, et votre carte de licence : certains clubs la demandent au départ.</li>
