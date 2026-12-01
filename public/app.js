@@ -650,15 +650,25 @@ function sejourHtml() {
       (map ? `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(map)}"
          target="_blank" rel="noopener">Y aller</a>` : "") + `</div></div>`).join("") + `</div>`;
 
-  h += `<div class="card"><h2>L'argent <span class="sub">collecté d'avance</span></h2><div class="pad">
-      <div class="ob"><span>Hôtel, trois nuits en twin</span><span class="r">157,50 €</span></div>
-      <div class="ob"><span>El Campo de Logroño, green fee et voiturette</span><span class="r">71,50 €</span></div>
-      <div class="ob"><span>Izki Golf, green fee et voiturette</span><span class="r">58,50 €</span></div>
-      <div class="ob"><span><b>Part par joueur</b></span><span class="r"><b>287,50 €</b></span></div>
-    </div>
-    <div class="note">Un minimum de 150 € quand vous voulez avant le 30 janvier, le solde avant le
-      15 février. Restent à votre charge, sur place : les 49,50 € de Zuasti le premier jour,
-      le carburant, les péages et vos dépenses personnelles.</div></div>`;
+  /* Trois postes sont dans la part collectée, le quatrième non : la mention
+     de droite le dit sur chaque ligne, pour qu'on ne confonde pas ce qu'on
+     verse à l'avance et ce qu'on sortira au comptoir le premier jour. */
+  const ligne = (quoi, combien) =>
+    `<div class="ob"><span>${quoi}</span><span class="r">${combien}</span></div>`;
+  h += `<div class="card"><h2>L'argent</h2>
+    <div class="pad"><div class="eta ok">Déjà réglé, compris dans la part</div>` +
+    ligne("Hôtel, trois nuits en twin", "157,50 €") +
+    ligne("El Campo de Logroño, green fee et voiturette", "71,50 €") +
+    ligne("Izki Golf, green fee et voiturette", "58,50 €") +
+    `<div class="ob"><span><b>Part à verser avant le 15 février</b></span>
+       <span class="r"><b>287,50 €</b></span></div></div>
+    <div class="pad" style="border-top:1px solid var(--rule)">
+      <div class="eta">À régler sur place, le jour même</div>` +
+    ligne("Zuasti, green fee et voiturette", "49,50 €") +
+    `</div>
+    <div class="note">Sur la part : un minimum de 150 € quand vous voulez avant le 30 janvier,
+      le solde avant le 15 février. Restent aussi à votre charge le carburant, les péages et
+      vos dépenses personnelles.</div></div>`;
 
   h += `<div class="card"><h2>Bon à savoir</h2><div class="rules"><ul>
       <li>Carte d'identité ou passeport en cours de validité, et votre carte de licence : certains clubs la demandent au départ.</li>
