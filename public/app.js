@@ -592,7 +592,7 @@ const SEJOUR = [
   { d: "Mardi 16 mars", t: "La route", ev: [
     ["8 h 00", "Départ de Vélines", "Le convoi part groupé ; le retour s'organisera séparément."],
     ["", "Environ 4 h 30 de route jusqu'en Navarre", ""],
-    ["14 h 00", "Club de Golf de Zuasti — 18 trous", "Par 72, 5 954 m des blancs. Trois parties de quatre, six voiturettes. 49,50 € par joueur, réglés sur place."],
+    ["14 h 00", "Club de Golf de Zuasti — 18 trous", "Trois départs : 14 h 00, 14 h 10 et 14 h 20. Par 72, 5 954 m des blancs, six voiturettes. 49,50 € par joueur, réglés sur place."],
     ["", "Environ 1 h 15 de route jusqu'à Logroño", ""],
     ["Après-midi", "Arrivée à l'hôtel Sercotel Portales", "Calle Portales 85, en plein centre. Six chambres twin, trois nuits, petit-déjeuner inclus."],
   ] },

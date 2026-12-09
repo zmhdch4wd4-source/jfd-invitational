@@ -5,7 +5,7 @@ export const ROUNDS = [
   "nom": "Zuasti",
   "lieu": "Club de Golf de Zuasti",
   "jour": "Mardi 16 mars",
-  "depart": "Premier départ à 14 h 00",
+  "depart": "Départs à 14 h 00, 14 h 10 et 14 h 20",
   "trous": [
    {
     "par": 4,
